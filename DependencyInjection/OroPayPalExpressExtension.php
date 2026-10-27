@@ -18,5 +18,9 @@ class OroPayPalExpressExtension extends Extension
         $loader->load('services.yml');
         $loader->load('integration.yml');
         $loader->load('method.yml');
+
+        if ('test' === $container->getParameter('kernel.environment')) {
+            $loader->load('services_test.yml');
+        }
     }
 }
