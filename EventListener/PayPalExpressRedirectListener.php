@@ -6,6 +6,7 @@ use Oro\Bundle\PaymentBundle\Entity\PaymentTransaction;
 use Oro\Bundle\PaymentBundle\Event\AbstractCallbackEvent;
 use Oro\Bundle\PaymentBundle\Method\Provider\PaymentMethodProviderInterface;
 use Oro\Bundle\PaymentBundle\Provider\PaymentResultMessageProviderInterface;
+use Oro\Bundle\PaymentBundle\Provider\PaymentTransactionProvider;
 use Oro\Bundle\PayPalExpressBundle\Method\PaymentAction\CompleteVirtualAction;
 use Oro\Bundle\PayPalExpressBundle\Method\PaymentTransaction\PaymentTransactionResponseData;
 use Psr\Log\LoggerAwareTrait;
@@ -24,6 +25,7 @@ class PayPalExpressRedirectListener
     protected PaymentMethodProviderInterface $paymentMethodProvider;
     protected PaymentResultMessageProviderInterface $messageProvider;
     protected Session $session;
+    private ?PaymentTransactionProvider $paymentTransactionProvider = null;
 
     public function __construct(
         PaymentMethodProviderInterface $paymentMethodProvider,
@@ -33,6 +35,11 @@ class PayPalExpressRedirectListener
         $this->paymentMethodProvider = $paymentMethodProvider;
         $this->messageProvider = $messageProvider;
         $this->session = $session;
+    }
+
+    public function setPaymentTransactionProvider(PaymentTransactionProvider $paymentTransactionProvider): void
+    {
+        $this->paymentTransactionProvider = $paymentTransactionProvider;
     }
 
     public function onError(AbstractCallbackEvent $event)
@@ -116,6 +123,10 @@ class PayPalExpressRedirectListener
 
     private function redirectToFailureUrl(PaymentTransaction $paymentTransaction, AbstractCallbackEvent $event): void
     {
+        // CallbackHandler does not save the payment transaction once the event propagation is stopped;
+        // persist the failed state here, otherwise the transaction stays active in the database.
+        $this->paymentTransactionProvider?->savePaymentTransaction($paymentTransaction);
+
         $event->stopPropagation();
         $this->setErrorMessage($this->messageProvider->getErrorMessage($paymentTransaction));
         $transactionOptions = $paymentTransaction->getTransactionOptions();
